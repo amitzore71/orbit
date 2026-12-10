@@ -567,8 +567,9 @@ function VirtualTasks({
       root.current
         ?.querySelector<HTMLElement>(`[data-row="${focusTarget}"] .task-description`)
         ?.focus();
+      setFocusTarget(null);
     }
-  }, [focusTarget, scroll]);
+  }, [focusTarget]);
 
   const start = Math.max(0, Math.floor(scroll / rowHeight) - 3);
   const end = Math.min(rows.length, start + 22);
@@ -579,7 +580,7 @@ function VirtualTasks({
       ref={root}
       tabIndex={0}
       onKeyDown={e => {
-        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key) || rows.length === 0) return;
         const current = Number(
           (e.target as HTMLElement).closest('[data-row]')?.getAttribute('data-row') ?? -1,
         );
