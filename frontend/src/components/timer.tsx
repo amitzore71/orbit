@@ -1,14 +1,13 @@
 'use client';
 import { memo, useRef, useState } from 'react';
 import type { OrbitState } from '@/lib/use-orbit';
-import type { Mode, Task } from '@/lib/protocol';
+import type { Mode, Settings, Task } from '@/lib/protocol';
 import { useLiveTimer } from '@/lib/use-orbit';
 import { useExperience } from '@/lib/experience';
 import { useDismissable } from '@/lib/use-dismissable';
 import {
   AMBIENT_PRESETS,
   FOCUS_PRESETS,
-  normalizeSettings,
   timeLabel,
   type AmbientSound,
   type FocusPreset,
@@ -195,7 +194,13 @@ export function TimerControls({ state, small = false }: { state: OrbitState; sma
   );
 }
 
-export function FocusTimer({ state }: { state: OrbitState }) {
+export function FocusTimer({
+  state,
+  patchSettings,
+}: {
+  state: OrbitState;
+  patchSettings: (patch: Partial<Settings>) => Promise<void>;
+}) {
   const { snapshot: data, timer } = state;
   const [picker, setPicker] = useState(false);
   const [presetsOpen, setPresetsOpen] = useState(false);
@@ -229,13 +234,7 @@ export function FocusTimer({ state }: { state: OrbitState }) {
     ambient_during_breaks?: boolean;
   }) {
     try {
-      await state.run({
-        type: 'save_settings',
-        settings: normalizeSettings({
-          ...data!.settings,
-          ...patch,
-        }),
-      });
+      await patchSettings(patch);
     } catch {
       /* Shared error toast owns failure feedback. */
     }
@@ -251,14 +250,10 @@ export function FocusTimer({ state }: { state: OrbitState }) {
   async function applyPreset(preset: FocusPreset) {
     setPresetsOpen(false);
     try {
-      await state.run({
-        type: 'save_settings',
-        settings: normalizeSettings({
-          ...data!.settings,
-          focus_minutes: preset.focus_minutes,
-          short_minutes: preset.short_minutes,
-          long_minutes: preset.long_minutes,
-        }),
+      await patchSettings({
+        focus_minutes: preset.focus_minutes,
+        short_minutes: preset.short_minutes,
+        long_minutes: preset.long_minutes,
       });
       state.setNotice(
         `Preset applied: ${preset.name} (${preset.focus_minutes}m focus · ${preset.short_minutes}m break).`,

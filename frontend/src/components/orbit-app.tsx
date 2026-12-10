@@ -1,5 +1,5 @@
 'use client';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { adapter, normalizeError, windowAction } from '@/lib/bridge';
 import { AmbientEngine } from '@/lib/ambient';
 import { trapTabKey } from '@/lib/use-dismissable';
@@ -122,7 +122,20 @@ export function OrbitApp() {
   const baseline = useRef('');
   const draftRef = useRef<Settings | null>(null);
   draftRef.current = draft;
+  const settingsRef = useRef<Settings | null>(null);
+  settingsRef.current = source.snapshot?.settings ?? null;
   const ambientRef = useRef<AmbientEngine | null>(null);
+
+  const patchSettings = useCallback(
+    async (patch: Partial<Settings>) => {
+      const current = settingsRef.current;
+      if (!current) return;
+      const next = normalizeSettings({ ...current, ...patch });
+      await source.run({ type: 'save_settings', settings: next });
+      setDraft(prev => (prev ? normalizeSettings({ ...prev, ...patch }) : prev));
+    },
+    [source.run],
+  );
 
   useEffect(() => {
     const engine = new AmbientEngine();
@@ -538,7 +551,7 @@ export function OrbitApp() {
                     >
                       {page === 'focus' ? (
                         <div className="focus-workspace">
-                          <FocusTimer state={state} />
+                          <FocusTimer state={state} patchSettings={patchSettings} />
                           <TasksView state={state} compact onViewAll={() => setPage('tasks')} />
                         </div>
                       ) : page === 'tasks' ? (
@@ -601,6 +614,7 @@ export function OrbitApp() {
                 open={paletteOpen}
                 close={() => setPaletteOpen(false)}
                 state={state}
+                patchSettings={patchSettings}
                 page={page}
                 setPage={p => {
                   setZen(false);

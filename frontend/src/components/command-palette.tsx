@@ -3,10 +3,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AMBIENT_PRESETS,
   FOCUS_PRESETS,
-  normalizeSettings,
   type AmbientSound,
   type FocusPreset,
   type Mode,
+  type Settings,
 } from '@/lib/protocol';
 import type { OrbitState } from '@/lib/use-orbit';
 import { trapTabKey } from '@/lib/use-dismissable';
@@ -56,6 +56,7 @@ export function CommandPalette({
   open,
   close,
   state,
+  patchSettings,
   page,
   setPage,
   zen,
@@ -66,6 +67,7 @@ export function CommandPalette({
   open: boolean;
   close: () => void;
   state: OrbitState;
+  patchSettings: (patch: Partial<Settings>) => Promise<void>;
   page: Page;
   setPage: (p: Page) => void;
   zen: boolean;
@@ -93,16 +95,11 @@ export function CommandPalette({
     const blocked = data.storage_blocked;
 
     const applyPreset = (preset: FocusPreset) => {
-      void state
-        .run({
-          type: 'save_settings',
-          settings: normalizeSettings({
-            ...data.settings,
-            focus_minutes: preset.focus_minutes,
-            short_minutes: preset.short_minutes,
-            long_minutes: preset.long_minutes,
-          }),
-        })
+      void patchSettings({
+        focus_minutes: preset.focus_minutes,
+        short_minutes: preset.short_minutes,
+        long_minutes: preset.long_minutes,
+      })
         .then(() =>
           state.setNotice(
             `Applied ${preset.name} (${preset.focus_minutes}m / ${preset.short_minutes}m).`,
@@ -232,14 +229,7 @@ export function CommandPalette({
           hint: sound.hint,
           icon: 'waves',
           run: () => {
-            void state
-              .run({
-                type: 'save_settings',
-                settings: normalizeSettings({
-                  ...data.settings,
-                  ambient_sound: sound.id,
-                }),
-              })
+            void patchSettings({ ambient_sound: sound.id })
               .then(() =>
                 state.setNotice(
                   sound.id === 'off'
@@ -285,7 +275,7 @@ export function CommandPalette({
     }
 
     return list;
-  }, [data, timer, page, zen, maximized, state, setPage, toggleZen, toggleMaximize]);
+  }, [data, timer, page, zen, maximized, state, patchSettings, setPage, toggleZen, toggleMaximize]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLocaleLowerCase();
