@@ -1,3 +1,13 @@
+# Orbit 0.5.1 — 10 December 2026
+
+- Fixes reordering Today's task list when completed tasks are present so Move up / Move down matches the on-screen order and leaves completed items in place.
+- Prevents cancelling Backup or Restore file dialogs (or the in-app Restore confirmation) from leaving a running focus timer paused.
+- Fixes virtualized task list arrow-key navigation snapping the scroll position back during wheel or trackpad scrolling.
+- Keeps Focus-page presets and ambient soundscapes synchronized with the Settings draft so saving other settings does not revert them.
+- Uses the runtime's single "today" date across task creation, planning, reordering, and completion to avoid midnight boundary mismatches.
+- Closes Focus-page popovers (task picker, presets, soundscapes) on outside click and traps Tab focus inside the Command Palette, detail sheets, and quit dialog.
+- Returns an explicit runtime error if task creation receives an unexpected storage reply.
+
 # Orbit 0.5.0 — 22 November 2026
 
 - Adds native window Maximize / Restore (titlebar button, double-click titlebar, and tray restore preserving maximized state).

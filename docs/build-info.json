@@ -1,12 +1,12 @@
 {
   "application": "Orbit",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "executable": "orbit.exe",
-  "executableBytes": 4274688,
-  "executableSha256": "EF000A5E5FFA1E1536A235D5DDD1E311881DF01887D4E52C730472457DAD1E93",
+  "executableBytes": 4279808,
+  "executableSha256": "F1AF10555FAD1E3CCA314CF43CB44528863F31BAA08D5EC963A6B7EA909095BF",
   "compression": "none",
-  "sourceExecutableBytes": 4274688,
-  "sourceExecutableSha256": "EF000A5E5FFA1E1536A235D5DDD1E311881DF01887D4E52C730472457DAD1E93",
+  "sourceExecutableBytes": 4279808,
+  "sourceExecutableSha256": "F1AF10555FAD1E3CCA314CF43CB44528863F31BAA08D5EC963A6B7EA909095BF",
   "frontend": "Next.js static export",
   "host": "Tauri 2",
   "sharedRuntime": "Microsoft Edge WebView2"
