@@ -1,5 +1,5 @@
 'use client';
-import { memo, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import type { OrbitState } from '@/lib/use-orbit';
 import type { Mode, Task } from '@/lib/protocol';
 import { useLiveTimer } from '@/lib/use-orbit';
@@ -201,9 +201,16 @@ export function FocusTimer({ state }: { state: OrbitState }) {
   const [presetsOpen, setPresetsOpen] = useState(false);
   const [ambientOpen, setAmbientOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const pickerRoot = useDismissable(picker, () => setPicker(false));
-  const presetRoot = useDismissable(presetsOpen, () => setPresetsOpen(false));
-  const ambientRoot = useDismissable(ambientOpen, () => setAmbientOpen(false));
+  const pickerTrigger = useRef<HTMLButtonElement>(null);
+  const presetTrigger = useRef<HTMLButtonElement>(null);
+  const ambientTrigger = useRef<HTMLButtonElement>(null);
+  const pickerRoot = useDismissable(picker, () => setPicker(false), { triggerRef: pickerTrigger });
+  const presetRoot = useDismissable(presetsOpen, () => setPresetsOpen(false), {
+    triggerRef: presetTrigger,
+  });
+  const ambientRoot = useDismissable(ambientOpen, () => setAmbientOpen(false), {
+    triggerRef: ambientTrigger,
+  });
   if (!data || !timer) return null;
 
   const ambientSound: AmbientSound = data.settings.ambient_sound ?? 'off';
@@ -295,6 +302,7 @@ export function FocusTimer({ state }: { state: OrbitState }) {
       <div className="task-context">
         <span className="eyebrow">{timer.started ? 'Active task' : 'Focus target'}</span>
         <button
+          ref={pickerTrigger}
           className="task-picker-trigger"
           aria-expanded={picker}
           onClick={() => setPicker(!picker)}
@@ -376,6 +384,7 @@ export function FocusTimer({ state }: { state: OrbitState }) {
       <div className="stage-footer">
         <div className="preset-control">
           <button
+            ref={presetTrigger}
             type="button"
             className="preset-trigger mono-meta"
             aria-expanded={presetsOpen}
@@ -422,6 +431,7 @@ export function FocusTimer({ state }: { state: OrbitState }) {
         </div>
         <div className="ambient-control">
           <button
+            ref={ambientTrigger}
             type="button"
             className={`preset-trigger ambient-trigger ${ambientSound !== 'off' ? 'is-armed' : ''} ${ambientActive ? 'is-playing' : ''}`}
             aria-expanded={ambientOpen}
