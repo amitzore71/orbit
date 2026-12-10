@@ -450,7 +450,7 @@ impl Runtime {
                 } else {
                     start_date
                 };
-                if let Response::TaskCreated(task) = self.store(Operation::CreateTask {
+                match self.store(Operation::CreateTask {
                     title,
                     estimate,
                     planned_for: today.then(|| self.today.clone()),
@@ -458,13 +458,22 @@ impl Runtime {
                     end_date,
                     tag,
                 })? {
-                    let id = task.id;
-                    self.tasks.push(task);
-                    self.changed(&["tasks", "reports"]);
-                    if start {
-                        self.transition(Command::StartTask(id))?;
+                    Response::TaskCreated(task) => {
+                        let id = task.id;
+                        self.tasks.push(task);
+                        self.changed(&["tasks", "reports"]);
+                        if start {
+                            self.transition(Command::StartTask(id))?;
+                        }
+                        return Ok(Reply::Created(id.to_string()));
                     }
-                    return Ok(Reply::Created(id.to_string()));
+                    _ => {
+                        return Err(
+                            "Storage returned an unexpected response while creating a task."
+                                .to_string()
+                                .into(),
+                        );
+                    }
                 }
             }
             AppCommand::EditTask {
