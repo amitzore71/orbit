@@ -938,10 +938,11 @@ impl Store {
                 direction,
                 date,
             } => {
-                let tasks: Vec<Task> = Self::all_tasks_in(&self.db)?
+                let mut tasks: Vec<Task> = Self::all_tasks_in(&self.db)?
                     .into_iter()
                     .filter(|t| !t.deleted && t.planned_for.as_deref() == Some(date.as_str()))
                     .collect();
+                tasks.sort_by_key(|t| (t.today_order, t.id));
                 if let Some(index) = tasks.iter().position(|t| t.id == id) {
                     let target = (index as i64 + i64::from(direction.signum()))
                         .clamp(0, tasks.len().saturating_sub(1) as i64)

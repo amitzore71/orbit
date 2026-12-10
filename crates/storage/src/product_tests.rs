@@ -371,3 +371,75 @@ fn manual_dates_and_completed_tasks_without_sessions_appear_in_reports_and_csv_e
     assert!(csv.contains("record,period,current_utc_offset,task_id,title,active_ms,completed,deleted,done,start_date,end_date"));
     assert!(csv.contains("\"Completed without timer\",0,0,false,true,"));
 }
+
+#[test]
+fn moving_today_tasks_matches_ui_order_when_tasks_are_completed() {
+    let mut store = Store::connection(Connection::open_in_memory().unwrap()).unwrap();
+    let day = "2026-10-20".to_string();
+    let mut ids = Vec::new();
+    for title in ["A", "B", "C"] {
+        let Response::TaskCreated(task) = store
+            .process(Operation::CreateTask {
+                title: title.into(),
+                estimate: 1,
+                planned_for: Some(day.clone()),
+                start_date: None,
+                end_date: None,
+                tag: String::new(),
+            })
+            .unwrap()
+        else {
+            panic!("expected TaskCreated");
+        };
+        ids.push(task.id);
+    }
+    let [a, b, c] = [ids[0], ids[1], ids[2]];
+    store
+        .process(Operation::ToggleTaskDone {
+            id: a,
+            date: day.clone(),
+        })
+        .unwrap();
+
+    let today_order = |store: &Store| {
+        let mut rows: Vec<Task> = Store::all_tasks_in(&store.db)
+            .unwrap()
+            .into_iter()
+            .filter(|t| !t.deleted && t.planned_for.as_deref() == Some(day.as_str()))
+            .collect();
+        rows.sort_by_key(|t| (t.today_order, t.id));
+        rows.into_iter().map(|t| t.id).collect::<Vec<_>>()
+    };
+
+    assert_eq!(today_order(&store), [a, b, c]);
+
+    // Move B up past completed A -> [B, A, C].
+    store
+        .process(Operation::MoveTask {
+            id: b,
+            direction: -1,
+            date: day.clone(),
+        })
+        .unwrap();
+    assert_eq!(today_order(&store), [b, a, c]);
+
+    // Move B back down -> [A, B, C], without pushing completed A to the bottom.
+    store
+        .process(Operation::MoveTask {
+            id: b,
+            direction: 1,
+            date: day.clone(),
+        })
+        .unwrap();
+    assert_eq!(today_order(&store), [a, b, c]);
+
+    // Move B down past C -> [A, C, B], keeping completed A at the top.
+    store
+        .process(Operation::MoveTask {
+            id: b,
+            direction: 1,
+            date: day.clone(),
+        })
+        .unwrap();
+    assert_eq!(today_order(&store), [a, c, b]);
+}
