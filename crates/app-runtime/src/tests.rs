@@ -392,3 +392,50 @@ fn starting_focus_captures_start_date_and_manual_dates_update_snapshot() {
     assert_eq!(task.start_date.as_deref(), Some("2026-11-01"));
     assert_eq!(task.end_date.as_deref(), Some("2026-11-05"));
 }
+
+#[test]
+fn task_writes_use_runtime_today_consistently_across_midnight_window() {
+    let (mut r, _, _) = fixture();
+    r.today = "2026-10-19".into();
+
+    let Reply::Created(first_id) = r
+        .execute(AppCommand::CreateTask {
+            title: "Midnight focus".into(),
+            estimate: 1,
+            today: true,
+            start: true,
+            start_date: None,
+            end_date: None,
+            tag: String::new(),
+        })
+        .unwrap()
+    else {
+        panic!("expected Created reply");
+    };
+    let second_id = create(&mut r, "Plan next", false);
+    r.execute(AppCommand::Task {
+        id: second_id.clone(),
+        action: TaskAction::Plan,
+    })
+    .unwrap();
+    r.execute(AppCommand::Task {
+        id: second_id.clone(),
+        action: TaskAction::Up,
+    })
+    .unwrap();
+    r.execute(AppCommand::Task {
+        id: first_id.clone(),
+        action: TaskAction::ToggleDone,
+    })
+    .unwrap();
+
+    let snap = r.snapshot().unwrap();
+    assert_eq!(snap.today, "2026-10-19");
+    let first = snap.tasks.iter().find(|t| t.id == first_id).unwrap();
+    let second = snap.tasks.iter().find(|t| t.id == second_id).unwrap();
+    assert_eq!(first.planned_for.as_deref(), Some("2026-10-19"));
+    assert_eq!(first.start_date.as_deref(), Some("2026-10-19"));
+    assert_eq!(first.end_date.as_deref(), Some("2026-10-19"));
+    assert_eq!(second.planned_for.as_deref(), Some("2026-10-19"));
+    assert!(second.today_order < first.today_order);
+}

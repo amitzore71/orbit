@@ -157,7 +157,7 @@ pub enum Operation {
     CreateTask {
         title: String,
         estimate: u32,
-        today: bool,
+        planned_for: Option<String>,
         start_date: Option<String>,
         end_date: Option<String>,
         tag: String,
@@ -170,16 +170,20 @@ pub enum Operation {
         end_date: Option<String>,
         tag: String,
     },
-    ToggleTaskDone(i64),
+    ToggleTaskDone {
+        id: i64,
+        date: String,
+    },
     DeleteTask(i64),
     RestoreTask(i64),
     PlanTask {
         id: i64,
-        today: bool,
+        planned_for: Option<String>,
     },
     MoveTask {
         id: i64,
         direction: i32,
+        date: String,
     },
     Backup(PathBuf),
     Restore(PathBuf),
@@ -827,7 +831,7 @@ impl Store {
             Operation::CreateTask {
                 title,
                 estimate,
-                today,
+                planned_for,
                 start_date,
                 end_date,
                 tag,
@@ -836,7 +840,6 @@ impl Store {
                 let (start_date, end_date) =
                     valid_task_dates(start_date.as_deref(), end_date.as_deref())?;
                 let tag = valid_tag(&tag)?;
-                let planned_for = today.then(local_date);
                 self.db.execute("INSERT INTO tasks(title,estimate,planned_for,today_order,start_date,end_date,tag) VALUES(?1,?2,?3,(SELECT COALESCE(MAX(today_order),0)+1 FROM tasks),?4,?5,?6)",params![title,estimate,planned_for,start_date,end_date,tag]).map_err(sql)?;
                 Ok(Response::TaskCreated(Task {
                     id: self.db.last_insert_rowid(),
@@ -881,8 +884,7 @@ impl Store {
                 tx.commit().map_err(sql)?;
                 Ok(Response::TasksChanged)
             }
-            Operation::ToggleTaskDone(id) => {
-                let today = local_date();
+            Operation::ToggleTaskDone { id, date } => {
                 self.db
                     .execute(
                         "UPDATE tasks SET
@@ -892,7 +894,7 @@ impl Store {
                                 ELSE end_date
                             END
                          WHERE id = ?1 AND deleted = 0",
-                        params![id, today],
+                        params![id, date],
                     )
                     .map_err(sql)?;
                 Ok(Response::TasksChanged)
@@ -927,16 +929,18 @@ impl Store {
                     .map_err(sql)?;
                 Ok(Response::TasksChanged)
             }
-            Operation::PlanTask { id, today } => {
-                let date = today.then(local_date);
-                self.db.execute("UPDATE tasks SET planned_for=?2,today_order=(SELECT COALESCE(MAX(today_order),0)+1 FROM tasks) WHERE id=?1 AND deleted=0", params![id,date]).map_err(sql)?;
+            Operation::PlanTask { id, planned_for } => {
+                self.db.execute("UPDATE tasks SET planned_for=?2,today_order=(SELECT COALESCE(MAX(today_order),0)+1 FROM tasks) WHERE id=?1 AND deleted=0", params![id,planned_for]).map_err(sql)?;
                 Ok(Response::TasksChanged)
             }
-            Operation::MoveTask { id, direction } => {
-                let date = local_date();
+            Operation::MoveTask {
+                id,
+                direction,
+                date,
+            } => {
                 let tasks: Vec<Task> = Self::all_tasks_in(&self.db)?
                     .into_iter()
-                    .filter(|t| !t.deleted && t.planned_for.as_deref() == Some(&date))
+                    .filter(|t| !t.deleted && t.planned_for.as_deref() == Some(date.as_str()))
                     .collect();
                 if let Some(index) = tasks.iter().position(|t| t.id == id) {
                     let target = (index as i64 + i64::from(direction.signum()))
@@ -2005,7 +2009,11 @@ mod tests {
             tag: String::new(),
         })
         .unwrap();
-        s.execute(Operation::ToggleTaskDone(t.id)).unwrap();
+        s.execute(Operation::ToggleTaskDone {
+            id: t.id,
+            date: local_date(),
+        })
+        .unwrap();
         assert!(s.tasks().unwrap()[0].done);
         s.execute(Operation::DeleteTask(t.id)).unwrap();
         assert!(s.tasks().unwrap().is_empty());
@@ -2235,7 +2243,7 @@ mod tests {
             .process(Operation::CreateTask {
                 title: "Ship tags".into(),
                 estimate: 2,
-                today: true,
+                planned_for: Some(local_date()),
                 start_date: None,
                 end_date: None,
                 tag: "  Deep Work  ".into(),

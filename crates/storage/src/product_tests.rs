@@ -63,22 +63,30 @@ fn planning_reorder_restore_and_history_use_stable_task_ids() {
             })
             .unwrap();
     }
+    let today = local_date();
     store
-        .process(Operation::PlanTask { id: 1, today: true })
+        .process(Operation::PlanTask {
+            id: 1,
+            planned_for: Some(today.clone()),
+        })
         .unwrap();
     store
-        .process(Operation::PlanTask { id: 2, today: true })
+        .process(Operation::PlanTask {
+            id: 2,
+            planned_for: Some(today.clone()),
+        })
         .unwrap();
     store
         .process(Operation::MoveTask {
             id: 2,
             direction: -1,
+            date: today.clone(),
         })
         .unwrap();
     let rows = Store::all_tasks_in(&store.db).unwrap();
     assert_eq!(
         rows.iter()
-            .filter(|t| t.planned_for == Some(local_date()))
+            .filter(|t| t.planned_for.as_deref() == Some(today.as_str()))
             .map(|t| t.id)
             .collect::<Vec<_>>(),
         [2, 1]
@@ -116,7 +124,7 @@ fn backup_restore_round_trip_is_paused_and_keeps_this_machines_startup_choice() 
         .process(Operation::CreateTask {
             title: "Saved work".into(),
             estimate: 3,
-            today: true,
+            planned_for: Some(local_date()),
             start_date: None,
             end_date: None,
             tag: String::new(),
@@ -285,7 +293,7 @@ fn manual_dates_and_completed_tasks_without_sessions_appear_in_reports_and_csv_e
         .process(Operation::CreateTask {
             title: "Completed without timer".into(),
             estimate: 2,
-            today: true,
+            planned_for: Some(today.clone()),
             start_date: None,
             end_date: None,
             tag: String::new(),
@@ -297,7 +305,12 @@ fn manual_dates_and_completed_tasks_without_sessions_appear_in_reports_and_csv_e
     let id = initial.id;
 
     // Completing the task auto-captures end_date if not captured yet, while start_date can be set manually.
-    store.process(Operation::ToggleTaskDone(id)).unwrap();
+    store
+        .process(Operation::ToggleTaskDone {
+            id,
+            date: today.clone(),
+        })
+        .unwrap();
     let after_done = &store.tasks().unwrap()[0];
     assert!(after_done.done);
     assert!(after_done.start_date.is_none());

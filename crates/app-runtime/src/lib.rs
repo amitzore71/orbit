@@ -227,7 +227,7 @@ impl Runtime {
                 | Operation::AddTask { .. }
                 | Operation::CreateTask { .. }
                 | Operation::EditTask { .. }
-                | Operation::ToggleTaskDone(_)
+                | Operation::ToggleTaskDone { .. }
                 | Operation::DeleteTask(_)
                 | Operation::RestoreTask(_)
                 | Operation::PlanTask { .. }
@@ -453,7 +453,7 @@ impl Runtime {
                 if let Response::TaskCreated(task) = self.store(Operation::CreateTask {
                     title,
                     estimate,
-                    today,
+                    planned_for: today.then(|| self.today.clone()),
                     start_date,
                     end_date,
                     tag,
@@ -490,13 +490,30 @@ impl Runtime {
             AppCommand::Task { id, action } => {
                 let id = self.id(&id, false)?;
                 let operation = match action {
-                    TaskAction::ToggleDone => Operation::ToggleTaskDone(id),
+                    TaskAction::ToggleDone => Operation::ToggleTaskDone {
+                        id,
+                        date: self.today.clone(),
+                    },
                     TaskAction::Delete => Operation::DeleteTask(id),
                     TaskAction::Restore => Operation::RestoreTask(id),
-                    TaskAction::Plan => Operation::PlanTask { id, today: true },
-                    TaskAction::Unplan => Operation::PlanTask { id, today: false },
-                    TaskAction::Up => Operation::MoveTask { id, direction: -1 },
-                    TaskAction::Down => Operation::MoveTask { id, direction: 1 },
+                    TaskAction::Plan => Operation::PlanTask {
+                        id,
+                        planned_for: Some(self.today.clone()),
+                    },
+                    TaskAction::Unplan => Operation::PlanTask {
+                        id,
+                        planned_for: None,
+                    },
+                    TaskAction::Up => Operation::MoveTask {
+                        id,
+                        direction: -1,
+                        date: self.today.clone(),
+                    },
+                    TaskAction::Down => Operation::MoveTask {
+                        id,
+                        direction: 1,
+                        date: self.today.clone(),
+                    },
                 };
                 self.store(operation)?;
                 self.refresh_tasks()?;
