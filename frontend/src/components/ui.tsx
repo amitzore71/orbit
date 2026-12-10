@@ -79,13 +79,14 @@ export function Sheet({
   children: ReactNode;
   close: () => void;
 }) {
-  const root = useDismissable(true, close);
+  const root = useDismissable(true, close, { trapFocus: true });
   return (
     <>
       <div className="sheet-backdrop" aria-hidden="true" onClick={close} />
       <section
         ref={root}
         role="dialog"
+        aria-modal="true"
         tabIndex={-1}
         className="sheet"
         aria-label={title}

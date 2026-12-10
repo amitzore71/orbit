@@ -2,6 +2,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { adapter, normalizeError, windowAction } from '@/lib/bridge';
 import { AmbientEngine } from '@/lib/ambient';
+import { trapTabKey } from '@/lib/use-dismissable';
 import {
   duration,
   motionPreference,
@@ -572,17 +573,7 @@ export function OrbitApp() {
                         setConfirmQuit(false);
                         return;
                       }
-                      if (e.key !== 'Tab') return;
-                      const buttons = e.currentTarget.querySelectorAll<HTMLButtonElement>('button');
-                      const first = buttons[0];
-                      const last = buttons[buttons.length - 1];
-                      if (e.shiftKey && document.activeElement === first) {
-                        e.preventDefault();
-                        last.focus();
-                      } else if (!e.shiftKey && document.activeElement === last) {
-                        e.preventDefault();
-                        first.focus();
-                      }
+                      trapTabKey(e.currentTarget, e);
                     }}
                   >
                     <h2 id="quit-title">Keep your changes?</h2>

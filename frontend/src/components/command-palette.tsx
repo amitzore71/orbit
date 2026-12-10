@@ -9,6 +9,7 @@ import {
   type Mode,
 } from '@/lib/protocol';
 import type { OrbitState } from '@/lib/use-orbit';
+import { trapTabKey } from '@/lib/use-dismissable';
 import {
   IconExpand,
   IconFocus,
@@ -376,9 +377,12 @@ export function CommandPalette({
         role="dialog"
         aria-modal="true"
         aria-label="Command palette"
+        tabIndex={-1}
         className="command-palette"
         onKeyDown={e => {
-          if (e.key === 'Escape') {
+          if (e.key === 'Tab') {
+            trapTabKey(e.currentTarget, e);
+          } else if (e.key === 'Escape') {
             e.preventDefault();
             close();
           } else if (e.key === 'ArrowDown') {
