@@ -749,13 +749,9 @@ async fn file_operation(
     let app_clone = app.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         let state = app_clone.state::<Desktop>();
-        state.runtime.call(AppCommand::Timer {
-            action: if kind == 2 {
-                TimerAction::Checkpoint
-            } else {
-                TimerAction::Pause
-            },
-        })?;
+        if kind != 2 && snapshot(&state.runtime)?.storage_blocked {
+            return Err(error("Saving is paused. Retry saving before resuming."));
+        }
         let (tx, rx) = std::sync::mpsc::sync_channel(1);
         platform_win::choose_file(
             kind,

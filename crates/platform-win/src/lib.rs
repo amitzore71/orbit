@@ -103,7 +103,7 @@ pub fn prefers_dark() -> bool {
 }
 
 /// A native dialog runs on a short-lived STA thread. The caller serializes
-/// dialogs and pauses the timer before opening one.
+/// dialogs and pauses the timer before executing a backup or restore.
 pub fn choose_file(kind: u32, owner: Option<isize>, callback: EventHandler) {
     let handler = callback.clone();
     if let Err(error) = thread::Builder::new()
